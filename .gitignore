@@ -1,0 +1,12 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local state (created at runtime)
+data/state.db
+data/state.db-*
+
+# Personal interview notes, not part of the submission
+NOTES_FOR_ARYAN.md
