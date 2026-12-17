@@ -208,9 +208,13 @@ def _route_batch(conn: sqlite3.Connection, raw_orders: list) -> dict:
             existing = db.live_assignment(conn, order.order_id)
             if existing is not None:
                 status_code, body = existing_result(existing, order_hash)
-                status = "replayed" if status_code == 200 else "conflict"
-                results[index] = {"index": index, "order_id": order.order_id, "status": status,
-                                  "http_status": status_code, **body}
+                if status_code == 200:
+                    results[index] = {"index": index, "order_id": order.order_id,
+                                      "status": "replayed", "http_status": 200,
+                                      "assignment": assignment_to_dict(existing)}
+                else:
+                    results[index] = {"index": index, "order_id": order.order_id,
+                                      "status": "conflict", "http_status": status_code, **body}
                 continue
             to_route.append((index, order, order_hash))
 
