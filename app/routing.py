@@ -362,13 +362,17 @@ def explain_blocked(order: Order, drivers: list[Driver], trucks: list[Truck],
     depots_checked = nearby or list(config.DEPOTS)
     looked_at = [c for c in candidates if c.truck.depot in depots_checked]
 
-    # Pairs that fail only rule 1 would work if that driver or truck were free.
-    only_busy = [c for c in looked_at if {name for name, _ in c.failures} == {"1_available"}]
+    # Pairs that fail only rule 1, with an on-duty driver and a working truck,
+    # would work once their driver or truck finishes its current assignment.
+    only_busy = [c for c in looked_at
+                 if [name for name, _ in c.failures] == ["1_available"]
+                 and c.driver.on_duty and c.truck.status == "available"]
     if only_busy:
-        example = only_busy[0]
-        reasons.append(f"{len(only_busy)} pair(s) would work, but the driver or truck is busy, "
-                       f"off duty or in maintenance (for example {example.truck.truck_id} + "
-                       f"{example.driver.driver_id}).")
+        trucks_needed = sorted({c.truck.truck_id for c in only_busy})
+        drivers_needed = sorted({c.driver.driver_id for c in only_busy})
+        reasons.append(f"Every suitable driver or truck is on another active assignment. "
+                       f"It could go once one of these is free: trucks {', '.join(trucks_needed)}; "
+                       f"drivers {', '.join(drivers_needed)}.")
     if not reasons:
         reasons.append("Every driver + truck pair near the pickup breaks at least one rule; "
                        "see the per-rule counts.")
