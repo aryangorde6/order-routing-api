@@ -1,41 +1,32 @@
-# Order Routing API: Candidate Instructions
+# Order Routing API
 
-## Welcome
+A small web service that picks the best driver + truck pair for a delivery order, or explains clearly why no pair can take it.
 
-Welcome, and thank you for taking this assignment. You will build a small API that routes delivery orders to a driver and a truck. We would like to see how you think, not only what you type. Please read this page, then `ASSIGNMENT.md`.
+> Draft. The sections below are written first; setup, endpoints and Part C follow once the API is built.
 
-## What is in this folder
+## Scoring rule (draft, waiting for approval)
 
-| Path | What it is |
-|---|---|
-| `ASSIGNMENT.md` | The full brief: scenario, rules, API, what we look for |
-| `docs/DATA_DICTIONARY.md` | What each column in the data means |
-| `data/drivers.csv`, `trucks.csv`, `orders.csv` | Sample data |
-| `scripts/generate_sample_data.py` | Script that made the data. You do not need to run it |
+Every valid pair (one that passes all 8 hard rules) gets a sort key. The keys are compared in order, and the first difference decides. There are no weights to tune.
 
-## Steps
+**Standard orders**
 
-1. Read `ASSIGNMENT.md` and `docs/DATA_DICTIONARY.md`.
-2. Look at the three CSV files. Some of the data is awkward on purpose.
-3. **Create a private repository in your own GitHub account.** Do not push to this repository.
-4. Copy this folder into your repository and build your solution there.
-5. Write your own `README` with: how to run it, example calls, your assumptions, your scoring rule, and what you would do next.
-6. Add the GitHub account named in your invitation email as a collaborator.
-7. Send us the link by the deadline in the email.
+1. **Wasted refrigeration (lower first).** 1 if a refrigerated truck would carry goods that don't need cooling, else 0.
+2. **Truck fit (lower first).** `(capacity_kg - weight) / capacity_kg + (capacity_m3 - volume) / capacity_m3`. The tightest fit wins, so a small parcel goes in a mini, not a 20ft.
+3. **Unneeded driver skills (lower first).** +1 for a hazmat-certified driver on a non-hazmat order, +1 for an HMV driver on a truck of 7,500 kg gross or less.
+4. **Hours after the trip (lower first).** The driver with the most hours left takes it. This keeps drivers away from the 9-hour limit and spreads the work.
+5. **Tie-break:** `truck_id`, then `driver_id`, so the result never depends on input order.
 
-## Checklist before you submit
+**Express orders:** the same, with **driver rating (higher first)** added just before key 3. The express order gets the best-rated driver who can drive the chosen truck.
 
-- [ ] The service starts with the commands in your README.
-- [ ] Every endpoint in `ASSIGNMENT.md` works.
-- [ ] Tests run and pass with one command.
-- [ ] Your README explains how you chose between several valid driver and truck pairs.
-- [ ] Retries, concurrent calls and bad input are handled, or you say why not.
-- [ ] No passwords, tokens or large generated files in the repository.
+**Why the truck comes before the driver.** Any driver can drive a light truck, so picking the truck first never shuts out a driver who could have taken a smaller one. If driver penalties and truck penalties were added into one number, an HMV driver would look "less wasted" on a heavy truck. Then a 66 kg parcel would be sent in a 20ft just to use the driver's licence.
 
-## Rules
+**Why a hazmat-approved truck is not counted as waste.** Every 14ft and 20ft in this fleet is hazmat-approved, so it isn't a scarce resource. Counting it made a plain reefer score the same as a 14ft for dry goods.
 
-- Use any language or framework. AI tools are allowed, but you must be able to explain your code.
-- Work alone.
-- Do not share this assignment or your solution outside the hiring process.
+## Data issues found
 
-Good luck. We look forward to your solution.
+See `python scripts/check_data.py` for the full list. In short:
+
+- `orders.csv`: O0001 appears twice with different contents. O0028 has weight and volume 0. O0026 (9,000 kg) is heavier than any truck. O0020 (39.7 m³) is larger than any truck. O0029 is a 1,255 km trip (31.9 h). O0027 needs a hazmat driver at BOM, and BOM has none.
+- `drivers.csv`: D001 and D002 are off duty. Six drivers are at 8.5 h, so no real trip fits. Four names repeat on different IDs. BOM has no hazmat-certified driver.
+- `trucks.csv`: T004 and T011 are in maintenance.
+- Some Mumbai points look like they are in the sea: the drops of O0005 and O0006, and the pickups of O0002 and O0003.
